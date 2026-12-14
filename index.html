@@ -443,8 +443,8 @@ const BRIEFE={
  '2-2':{kopf:'Nordbüro KG, Hannover', betreff:'Reparaturangebot', text:['Sehr geehrte Damen und Herren,','Bezug nehmend auf Ihr Schreiben unterbreiten wir Ihnen gerne unser Angebot:','Diagnose ca. 50,00 € · Ersatzteile ca. 80,00 € · Arbeitszeit ca. 80,00 € · Lieferung/Verpackung 5,00 €','Die Reparatur Ihrer Druckmaschine dauert voraussichtlich 3 Wochen.'], gruss:'i. A. Tino Wingenfeld', umschlag:[['📄','Reparaturangebot']], typ:'Angebot', typWhy:'Die Nordbüro KG bietet uns eine Reparatur an – ein Angebot.'},
  '2-4':{kopf:'Schneider Büroeinrichtungen, Stuttgart', betreff:'Einladung zur Hausmesse am 20.02.2026', text:['Sehr geehrte Damen und Herren,','wir möchten Sie einladen, unseren Messestand zu besuchen. Wir freuen uns, Ihnen unsere neuen Produkte aus dem Sortiment „Gesundes Arbeiten“ vorzustellen.','Vereinbaren Sie gern einen Termin mit uns.'], gruss:'Inge Meister, Verkauf', anlZeile:'Flyer Büromesse', umschlag:[['📄','Einladung'],['📰','Flyer Büromesse']], anlagen:[['Flyer Büromesse',true]], anlWhy:'Der Flyer liegt bei – die Sendung ist vollständig.', typ:'Einladung', typWhy:'Ein Lieferant lädt uns zu seiner Messe ein.'}
 };
-const briefOf=()=>BRIEFE[`${korbNr}-${idx}`];
-function ptsFor(l,i){ const b=BRIEFE[`${korbNr}-${i}`]; if(l.action==='return') return 1; if(l.action==='closed') return 2; return 3+(b&&b.anlagen?1:0); }
+const briefOf=()=>BRIEFE[`${korbNr}-${K.letters[idx]._o}`];
+function ptsFor(l,i){ const b=BRIEFE[`${korbNr}-${l._o}`]; if(l.action==='return') return 1; if(l.action==='closed') return 2; return 3+(b&&b.anlagen?1:0); }
 
 /* ---------- Inhalte der Briefe, die NICHT geöffnet werden dürfen ---------- */
 const PEEK={
@@ -492,6 +492,7 @@ const HELP_DEPT=`<details class="help"><summary>💡 Tipp: So findest du die ric
 const HEUTE=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 KOERBE[1].date=HEUTE; KOERBE[2].date=HEUTE;
 /* SB Union (Sendung 10) an die 10. Stelle; QR-Code #k1-3 bleibt gültig */
+[1,2].forEach(n=>KOERBE[n].letters.forEach((l,i)=>l._o=i));
 { const L=KOERBE[1].letters, j=L.findIndex(l=>l.nr==='10'); if(j>=0) L.push(L.splice(j,1)[0]); }
 const QR1=[0,1,9,2,3,4,5,6,7,8];
 document.querySelectorAll('.heute').forEach(e=>e.textContent='Eingang am '+HEUTE);
@@ -540,7 +541,7 @@ function showLetter(){
     options:[['open','<span class="ico">✂️</span>Öffnen'],['closed','<span class="ico">🔒</span>Ungeöffnet weitergeben'],['return','<span class="ico">↩️</span>Zurück an die Post']],
     correct:[l.action], okText:l.why,
     noText:'Schau noch mal hin: An wen ist der Brief adressiert? Steht der Name vor der Firma?',
-    onWrong:(val,box,done)=>{ const p=PEEK[`${korbNr}-${idx}`]; if(val!=='open'||!p) return false; showPeek(p,box,done); return true; },
+    onWrong:(val,box,done)=>{ const p=PEEK[`${korbNr}-${K.letters[idx]._o}`]; if(val!=='open'||!p) return false; showPeek(p,box,done); return true; },
     onDone:()=>{
       if(l.action==='return'){ $('env').classList.add('closed-away'); setTimeout(()=>finishLetter(l),350); }
       else if(l.action==='closed') stepDept(l,true);
