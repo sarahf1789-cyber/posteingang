@@ -506,8 +506,10 @@ $('again').onclick=()=>{ if(scanMode){ if(confirmReset()) { clearStore(korbNr); 
 $('other').onclick=()=>{ const t=!scanMode; scanMode=false; history.replaceState(null,'',location.pathname+location.search+(t?'#lehrkraft':'')); route(); show('startView'); };
 
 function show(v){['startView','workView','endView'].forEach(x=>$(x).style.display=x===v?'':'none');window.scrollTo({top:0,behavior:'smooth'});}
+const tBook={1:{},2:{}};
+function tBookList(n){ return Object.keys(tBook[n]).map(Number).sort((a,b)=>a-b).map(k=>tBook[n][k]); }
 function startKorb(n){
-  scanMode=false; korbNr=n; K=KOERBE[n]; idx=0; pts=0; streak=0; bestStreak=0; book=[];
+  scanMode=false; korbNr=n; K=KOERBE[n]; idx=0; pts=0; streak=0; bestStreak=0; book=[]; tBook[n]={};
   maxPts=K.letters.reduce((s,l,i)=>s+ptsFor(l,i),0);
   $('korbTitle').textContent=`Postkorb ${n} · Eingang ${K.date}`;
   show('workView'); updateHud(); showLetter();
@@ -655,13 +657,18 @@ function finishLetter(l){
   const an = l.book.an!==undefined ? l.book.an : (l.action==='return' ? '' : (l.person ? `${l.dept} (${l.person})` : l.dept));
   const entry={datum:K.date, abs:l.book.abs, an, bem:l.book.bem, nr:(l.book.nr!==undefined?l.book.nr:l.nr)};
   if(scanMode){ finishScan(l,entry,an); return; }
-  book.push(entry);
+  tBook[korbNr][idx]=entry; book=tBookList(korbNr);
   const last=idx===K.letters.length-1;
   const d=document.createElement('div'); d.className='question';
   d.innerHTML=`<div class="entry">📒 <b>Jetzt bist du dran:</b> Trag diesen Brief in dein Posteingangsbuch auf Papier ein.<details class="help" style="margin:10px 0 0;background:#fff"><summary>Erst schreiben – dann hier vergleichen</summary><div style="margin-top:6px">Absender: <b>${l.book.abs}</b><br>Empfänger / weitergeleitet an: <b>${an||"–"}</b><br>Bemerkungen / ungeöffnet: <b>${l.book.bem}</b></div><div style="font-size:.9rem;margin-top:6px">Stimmt etwas nicht? Mit grünem Stift verbessern.</div></details></div>
-    <p style="margin:14px 0 0;text-align:center"><button class="big-btn">${last?'🏁 Postkorb abschließen':'Nächster Brief ➜'}</button></p>`;
+    <p style="margin:14px 0 0;text-align:center"><button class="big-btn">${last?'🏁 Postkorb abschließen':'Nächster Brief ➜'}</button></p>
+    <p style="margin:10px 0 0;text-align:center"><button class="tback bookbtn">📋 Posteingangsbuch ansehen (${book.length} ${book.length===1?'Eintrag':'Einträge'})</button></p><div class="bookbox" style="display:none;overflow-x:auto"></div>`;
   $('flow').appendChild(d);
-  d.querySelector('button').onclick=()=>{ idx++; if(idx<K.letters.length){ showLetter(); window.scrollTo({top:0,behavior:'smooth'}); } else endKorb(); };
+  const bb=d.querySelector('.bookbtn'), box=d.querySelector('.bookbox');
+  bb.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'':'none';
+    if(open) box.innerHTML=`<table class="soltab"><thead><tr><th>Datum Eingang</th><th>Absender</th><th>Empfänger / weitergeleitet an</th><th>Bemerkungen / ungeöffnet</th><th>Bearbeitet durch …</th></tr></thead><tbody>${book.map(b=>`<tr><td>${b.datum}</td><td>${b.abs}</td><td>${b.an||'–'}</td><td>${b.bem}</td><td>${b.nr}</td></tr>`).join('')}</tbody></table>`;
+    bb.textContent=open?'✖ Posteingangsbuch schließen':`📋 Posteingangsbuch ansehen (${book.length} ${book.length===1?'Eintrag':'Einträge'})`; };
+  d.querySelector('.big-btn').onclick=()=>{ idx++; if(idx<K.letters.length){ showLetter(); window.scrollTo({top:0,behavior:'smooth'}); } else endKorb(); };
   setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'center'}),80);
 }
 function endKorb(){
@@ -726,7 +733,7 @@ const ACT={open:'öffnen',closed:'ungeöffnet weiterleiten',return:'zurück an d
 function anFor(l){ return l.book.an!==undefined ? l.book.an : (l.action==='return' ? '' : (l.person ? `${l.dept} (${l.person})` : l.dept)); }
 function short(f){ return f.split(' · ')[0]; }
 function jumpLetter(n,i){
-  scanMode=false; korbNr=n; K=KOERBE[n]; idx=i; pts=0; streak=0; bestStreak=0; book=[];
+  scanMode=false; korbNr=n; K=KOERBE[n]; idx=i; pts=0; streak=0; bestStreak=0; book=tBookList(n);
   maxPts=K.letters.reduce((s,l,j)=>s+ptsFor(l,j),0);
   $('korbTitle').textContent=`Postkorb ${n} · Eingang ${K.date}`;
   show('workView'); updateHud(); showLetter();
