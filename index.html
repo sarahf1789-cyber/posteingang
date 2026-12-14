@@ -45,6 +45,16 @@
   .korb-card:hover{transform:translateY(-4px) rotate(-.5deg);border-color:var(--orange)}
   .korb-card h3{margin:8px 0 2px}
   .korb-card .meta{color:#666;font-size:.95rem}
+  .tpick{margin-top:14px} .tpick h4{margin:14px 0 6px;color:var(--fl-dunkel,#6C6CD9)}
+  .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .tgrid button{font:inherit;font-size:.9rem;text-align:left;padding:9px 11px;border-radius:12px;border:2px solid #CCCCFF;background:#fff;cursor:pointer}
+  .tgrid button:hover{border-color:#FF9933}
+  .tgrid button b{color:#6C6CD9;margin-right:6px}
+  .solbtn{font:inherit;font-weight:bold;margin-top:8px;padding:8px 14px;border-radius:12px;border:2px solid #FF9933;background:#FFF1E0;cursor:pointer}
+  .soltab{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}
+  .soltab th{background:#CCCCFF;text-align:left;padding:6px} .soltab td{border-bottom:1px solid #ddd;padding:6px;vertical-align:top}
+  .tback{font:inherit;font-size:.85rem;padding:5px 10px;border-radius:10px;border:2px solid #D1D1D1;background:#fff;cursor:pointer;margin-bottom:8px}
+  @media print{body *{visibility:hidden} #solPrint, #solPrint *{visibility:visible} #solPrint{position:absolute;left:0;top:0;width:100%}}
 
   /* Arbeitsbereich */
   .hud{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
@@ -230,7 +240,8 @@
         <h3>Postkorb 2</h3><div class="meta"><span class="heute"></span> · 6 Sendungen</div>
       </div>
     </div>
-    <p style="font-size:.9rem;color:#555">Nur für die Lehrkraft sichtbar (Adresse endet auf #lehrkraft). Hier kann man die Briefe ohne QR-Code der Reihe nach durchklicken.</p>
+    <p style="font-size:.9rem;color:#555">Nur für die Lehrkraft sichtbar (Adresse endet auf #lehrkraft). Oben: Postkorb der Reihe nach durchklicken. Unten: einen Brief direkt auswählen oder die Musterlösung als Übersicht öffnen.</p>
+    <div class="tpick" id="teacherPick"></div>
     </div>
   </div>
 
@@ -239,6 +250,7 @@
     <div class="panel" style="padding:16px 20px">
       <div class="hud">
         <div class="progress">
+          <button class="tback" id="tback" style="display:none">← Zur Briefauswahl</button>
           <div class="row" style="justify-content:space-between;margin-bottom:6px"><b id="korbTitle"></b><span id="countTxt"></span></div>
           <div class="bar"><i id="barFill"></i></div>
         </div>
@@ -480,6 +492,9 @@ const HELP_DEPT=`<details class="help"><summary>💡 Tipp: So findest du die ric
 /* ---------- Spiel ---------- */
 const HEUTE=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 KOERBE[1].date=HEUTE; KOERBE[2].date=HEUTE;
+/* SB Union (Sendung 10) an die 10. Stelle; QR-Code #k1-3 bleibt gültig */
+{ const L=KOERBE[1].letters, j=L.findIndex(l=>l.nr==='10'); if(j>=0) L.push(L.splice(j,1)[0]); }
+const QR1=[0,1,9,2,3,4,5,6,7,8];
 document.querySelectorAll('.heute').forEach(e=>e.textContent='Eingang am '+HEUTE);
 let K=null, korbNr=0, idx=0, pts=0, maxPts=0, streak=0, bestStreak=0, book=[], qCount=0, scanMode=false, letterPts=0;
 const $=id=>document.getElementById(id);
@@ -707,13 +722,45 @@ function finishScan(l,entry,an){
   if(all) sWin();
   setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'center'}),80);
 }
+/* ---------- Lehrkraft: Brief direkt wählen + Musterlösung ---------- */
+const ACT={open:'öffnen',closed:'ungeöffnet weiterleiten',return:'zurück an die Post'};
+function anFor(l){ return l.book.an!==undefined ? l.book.an : (l.action==='return' ? '' : (l.person ? `${l.dept} (${l.person})` : l.dept)); }
+function short(f){ return f.split(' · ')[0]; }
+function jumpLetter(n,i){
+  scanMode=false; korbNr=n; K=KOERBE[n]; idx=i; pts=0; streak=0; bestStreak=0; book=[];
+  maxPts=K.letters.reduce((s,l,j)=>s+ptsFor(l,j),0);
+  $('korbTitle').textContent=`Postkorb ${n} · Eingang ${K.date}`;
+  show('workView'); updateHud(); showLetter();
+}
+function solTable(n){
+  const L=KOERBE[n].letters;
+  return `<table class="soltab"><thead><tr><th>Nr.</th><th>Absender</th><th>Entscheidung</th><th>Empfänger / weitergeleitet an</th><th>Bemerkungen / ungeöffnet</th></tr></thead><tbody>${
+    L.map(l=>`<tr><td>${l.book.nr!==undefined&&l.book.nr!==''?l.book.nr:l.nr}</td><td>${l.book.abs}</td><td>${ACT[l.action]||''}</td><td>${anFor(l)||'–'}</td><td>${l.book.bem}</td></tr>`).join('')}</tbody></table>
+    <p style="font-size:.8rem;color:#666;margin:6px 0 0">Datum Eingang: jeweils das heutige Datum.${n===1?' Werner KG: Verkauf zählt ebenfalls als richtig.':''}</p>`;
+}
+function buildTeacherPick(){
+  const box=$('teacherPick'); if(!box||box.dataset.done) return; box.dataset.done='1';
+  box.innerHTML=[1,2].map(n=>`<h4>Postkorb ${n}: Brief direkt öffnen</h4><div class="tgrid">${
+    KOERBE[n].letters.map((l,i)=>`<button data-n="${n}" data-i="${i}"><b>${l.nr}</b>${short(l.from)}</button>`).join('')}</div>
+    <button class="solbtn" data-sol="${n}">📋 Musterlösung Postkorb ${n} (Übersicht)</button><div id="sol${n}" style="display:none"></div>`).join('');
+  box.querySelectorAll('.tgrid button').forEach(b=>b.onclick=()=>jumpLetter(+b.dataset.n,+b.dataset.i));
+  box.querySelectorAll('[data-sol]').forEach(b=>b.onclick=()=>{
+    const n=+b.dataset.sol, d=$('sol'+n), open=d.style.display==='none';
+    d.style.display=open?'':'none';
+    if(open) d.innerHTML=`<div id="solPrint" style="position:static"><h3 style="margin:10px 0 0">Musterlösung Posteingangsbuch – Postkorb ${n}</h3>${solTable(n)}</div><button class="tback" style="margin-top:8px" onclick="printSol(${n})">🖨️ Drucken</button>`;
+    b.textContent=open?`✖ Musterlösung Postkorb ${n} schließen`:`📋 Musterlösung Postkorb ${n} (Übersicht)`;
+  });
+}
+function printSol(n){ document.querySelectorAll('#solPrint').forEach(e=>{ if(!e.closest('#sol'+n)) e.removeAttribute('id'); }); window.print(); }
+$('tback').onclick=()=>{ location.hash='#lehrkraft'; route(); };
 function route(){
   const teacher=location.hash==='#lehrkraft';
   $('teacherArea').style.display=teacher?'':'none';
-  if(teacher){ scanMode=false; show('startView'); return; }
+  $('tback').style.display=teacher?'':'none';
+  if(teacher){ scanMode=false; buildTeacherPick(); show('startView'); return; }
   const m=/^#k([12])-(\d{1,2})$/.exec(location.hash);
   if(!m) return;
-  const n=+m[1], i=+m[2]-1;
+  const n=+m[1], q=+m[2]-1, i=(n===1&&q>=0&&q<QR1.length)?QR1[q]:q;
   if(!KOERBE[n]||i<0||i>=KOERBE[n].letters.length) return;
   scanMode=true; korbNr=n; K=KOERBE[n]; idx=i; pts=0; streak=0; bestStreak=0;
   $('korbTitle').textContent=`Postkorb ${n} · Eingang ${K.date}`;
