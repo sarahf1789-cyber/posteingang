@@ -54,7 +54,6 @@
   .soltab{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}
   .soltab th{background:#CCCCFF;text-align:left;padding:6px} .soltab td{border-bottom:1px solid #ddd;padding:6px;vertical-align:top}
   .tback{font:inherit;font-size:.85rem;padding:5px 10px;border-radius:10px;border:2px solid #D1D1D1;background:#fff;cursor:pointer;margin-bottom:8px}
-  @media print{body *{visibility:hidden} #solPrint, #solPrint *{visibility:visible} #solPrint{position:absolute;left:0;top:0;width:100%}}
 
   /* Arbeitsbereich */
   .hud{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
@@ -751,7 +750,23 @@ function buildTeacherPick(){
     b.textContent=open?`✖ Musterlösung Postkorb ${n} schließen`:`📋 Musterlösung Postkorb ${n} (Übersicht)`;
   });
 }
-function printSol(n){ document.querySelectorAll('#solPrint').forEach(e=>{ if(!e.closest('#sol'+n)) e.removeAttribute('id'); }); window.print(); }
+function printSol(n){
+  const html=`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Musterlösung Postkorb ${n}</title><style>
+    body{font-family:Arial,sans-serif;color:#262640;margin:18mm 14mm}
+    h1{font-size:18pt;margin:0 0 4mm;color:#6C6CD9}
+    table{width:100%;border-collapse:collapse;font-size:10.5pt}
+    th{background:#CCCCFF;text-align:left;padding:6px;border:1px solid #9E9EFF;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    td{padding:6px;border:1px solid #ccc;vertical-align:top}
+    p{font-size:9pt;color:#555}
+    @page{size:A4 landscape;margin:0}
+  </style></head><body><h1>Musterlösung Posteingangsbuch – Postkorb ${n}</h1>${solTable(n).replace('class="soltab"','')}</body></html>`;
+  let f=document.getElementById('printFrame'); if(f) f.remove();
+  f=document.createElement('iframe'); f.id='printFrame';
+  f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  const d=f.contentWindow.document; d.open(); d.write(html); d.close();
+  setTimeout(()=>{ f.contentWindow.focus(); f.contentWindow.print(); },300);
+}
 $('tback').onclick=()=>{ location.hash='#lehrkraft'; route(); };
 function route(){
   const teacher=location.hash==='#lehrkraft';
